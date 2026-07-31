@@ -1,9 +1,9 @@
 #!/bin/bash 
 set -euo pipefail 
 
-if [ "$#" -ne 5 ]; then
+if [ "$#" -ne 4 ]; then
     echo "Usage:"
-    echo "  $0 <petalinux_path> <project_name> <bsp> <xsa> <src_dir>"
+    echo "  $0 <petalinux_path> <project_name> <bsp> <xsa>"
     exit 1
 fi
 
@@ -12,7 +12,7 @@ PETALINUX_PATH="$1"
 PROJECT_NAME="$2"
 BSP=$(realpath "$3")
 XSA=$(realpath "$4") 
-SRC_DIR=$(realpath "$5") 
+SRC_DIR=$(realpath src) 
 
 MODULE_NAME=${MODULE_NAME:-vortexdriver}
 APP_NAME=${APP_NAME:-vortex-app}
