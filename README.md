@@ -1,6 +1,6 @@
 # vortex-petalinux
-This repository contains everything needed to boot Petalinux on Zynq ZCU102 with support for Vortex GPGPU. 
 
+## Contents
 - `build.sh` - Main script: creates the project, configures it, adds the module and the app, patches the device tree, builds, packages the boot image
 - `sd_load.sh` - Utility script that partitions, formats and programs an SD card with the generated boot files and root filesystem.
 - `src/vortexdriver.c` - Vortex Driver source
