@@ -49,6 +49,11 @@ struct print_ioctl{
 #define DCR_READ _IOR('k','b', struct dcr_ioctl)
 #define PRINT _IOW('k','c', struct print_ioctl) 
 
+#define BUSY_BIT 14
+#define RESET_BIT 13
+#define VALID_BIT 12
+
+
 
 int main(int argc, char **argv)
 {
@@ -87,7 +92,7 @@ int main(int argc, char **argv)
     
     // first write - STARTUP_ADDRESS 1 (63:32) 
     data_dcr.dcr_data = 0; 
-    data_dcr.dcr_valaddr = (1 << 13) | (1 << 12) | 0x002;
+    data_dcr.dcr_valaddr = (1 << RESET_BIT) | (1 << VALID_BIT) | 0x002;
     ioctl(fd, DCR_WRITE, &data_dcr);
 	
     // verifica 
@@ -96,17 +101,17 @@ int main(int argc, char **argv)
     printf("DCR_valaddr: %0x\n", data_dcr.dcr_valaddr);  
 
 
-    // second write - deasserting valid 
-    data_dcr.dcr_valaddr = (1 << 13); 
-    ioctl(fd, DCR_WRITE, &data_dcr); 
-
+    // second write - STARTUP_ADDRESS 0 (31:0) 
+    data_dcr.dcr_data = 0xA0080000; 
+    data_dcr.dcr_valaddr = (1 << RESET_BIT) | (1 << VALID_BIT) | 0x001;  
+    ioctl(fd,DCR_WRITE, &data_dcr); 
+  
     ioctl(fd, DCR_READ, &data_dcr); 
     printf("DCR_DATA: %0x\n", data_dcr.dcr_data); 
     printf("DCR_valaddr: %0x\n", data_dcr.dcr_valaddr);  
-    
-    // third write - STARTUP_ADDRESS 0 (31:0) 
-    data_dcr.dcr_data = 0xA0080000; 
-    data_dcr.dcr_valaddr = (1 << 12) | 0x001;  
+
+    // Release Reset and Valid 
+    data_dcr.dcr_valaddr = 0;  
     ioctl(fd,DCR_WRITE, &data_dcr); 
   
     ioctl(fd, DCR_READ, &data_dcr); 
@@ -114,6 +119,7 @@ int main(int argc, char **argv)
     printf("DCR_valaddr: %0x\n", data_dcr.dcr_valaddr);  
 
     // BUSY bit 
+    ioctl(fd, DCR_READ, &data_dcr); 
     uint32_t val = data_dcr.dcr_valaddr; 
     printf("Busy bit is: %d\n", val >> 14 & 0x1); 
 
