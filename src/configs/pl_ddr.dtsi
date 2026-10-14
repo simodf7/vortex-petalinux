@@ -2,15 +2,16 @@
 / {
 };
 
-&axi_bram_ctrl{
-	compatible = "xlnx,vortex-bram"; 
+&ddr4{
+	compatible = "xlnx,vortex-mem"; 
 }; 
 
 
-&DCR_Vortex_0{
+&DCR_Vortex{
 	compatible = "xlnx,vortex-dcr"; 
 }; 
 
-&vx_console_0{
+&vx_console{
 	compatible = "xlnx,vortex-console"; 
 }; 
+

@@ -1,0 +1,17 @@
+/include/ "system-conf.dtsi"
+/ {
+};
+
+&axi_bram_ctrl{
+	compatible = "xlnx,vortex-mem"; 
+}; 
+
+
+&DCR_Vortex{
+	compatible = "xlnx,vortex-dcr"; 
+}; 
+
+&vx_console{
+	compatible = "xlnx,vortex-console"; 
+}; 
+

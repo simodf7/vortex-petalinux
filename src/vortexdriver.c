@@ -42,7 +42,7 @@ static struct class *vortex_class = NULL;
 
 enum vortex_dev_type{
 	DEV_DCR = 0, 
-	DEV_BRAM, 
+	DEV_MEM, 
 	DEV_CONSOLE, 
 	NUM_DEVICES 
 }; 
@@ -67,7 +67,7 @@ static int vortexdriver_open(struct inode *inode, struct file *f){
 	pr_info("VORTEX - Major Number: %d\n", imajor(inode));
 	pr_info("VORTEX - Minor Number: %d\n", iminor(inode)); 
 
-	const char *dev_name[] = {"DCR", "BRAM", "CONSOLE"}; 
+	const char *dev_name[] = {"DCR", "GLOBAL_MEM", "CONSOLE"}; 
 	int i; 
 	for(i=0; i<NUM_DEVICES; i++){ 
 		if(devices[i]){
@@ -84,61 +84,60 @@ static int vortexdriver_close(struct inode *inode, struct file *f){
 };
 
 
-// Read from BRAM 
+// Read from MEM 
 static ssize_t vortexdriver_read(struct file *f, char __user *user_buf, size_t count, loff_t *off){
-	char __iomem *bram_address = (char __iomem *) devices[DEV_BRAM]->base_addr; 
+	char __iomem *mem_address = (char __iomem *) devices[DEV_MEM]->base_addr; 
 	
 	// Typically we use a pwrite with a precise offset (STARTUP_ADDRESS of the kernel) 
 	// All we need to check is the offset is not outside the ranges 
-	ssize_t len_bram = devices[DEV_BRAM]->mem_end - devices[DEV_BRAM]->mem_start +1; 
+	ssize_t len_mem = devices[DEV_MEM]->mem_end - devices[DEV_MEM]->mem_start +1; 
 
-	if(*off > len_bram){
-	       pr_err("VORTEX READ: Offset is outside the range assigned to BRAM\n"); 
+	if(*off > len_mem){
+	       pr_err("VORTEX READ: Offset is outside the range assigned to MEM\n"); 
 	       return -EFAULT; 	
 	}
 
-	if(*off + count > len_bram){
-		count = len_bram - *off; 
-		pr_warn("VORTEX READ: Number of bytes is greater than the remaining bytes in BRAM from offset, only %zu bytes will be read\n", count); 
+	if(*off + count > len_mem){
+		count = len_mem - *off; 
+		pr_warn("VORTEX READ: Number of bytes is greater than the remaining bytes in MEM from offset, only %zu bytes will be read\n", count); 
 	}
 
-	pr_info("VORTEX: Starting Reading from BRAM at virtual address: %p\n", bram_address + *off);  
+	pr_info("VORTEX: Starting Reading from MEM at virtual address: %p\n", mem_address + *off);  
 
-	if(copy_to_user(user_buf, bram_address + *off, count)){
-		pr_err("VORTEX: Error in Reading from BRAM\n"); 
+	if(copy_to_user(user_buf, mem_address + *off, count)){
+		pr_err("VORTEX: Error in Reading from MEM\n"); 
 		return -EFAULT; 
 	}; 
 
-	pr_info("VORTEX: Read %zu bytes from BRAM\n", count);
+	pr_info("VORTEX: Read %zu bytes from MEM\n", count);
         return count; 	
 }; 
 
-// Write to BRAM 
+// Write to MEM 
 static ssize_t vortexdriver_write(struct file *f, const char __user *user_buf, size_t count, loff_t *off){ 
-	char __iomem *bram_address = (char __iomem*) devices[DEV_BRAM]->base_addr; 
+	char __iomem *mem_address = (char __iomem*) devices[DEV_MEM]->base_addr; 
 
 	
-	ssize_t len_bram = devices[DEV_BRAM]->mem_end - devices[DEV_BRAM]->mem_start; 
+	ssize_t len_mem = devices[DEV_MEM]->mem_end - devices[DEV_MEM]->mem_start + 1; 
 
-
-	if(*off > len_bram){
-	       pr_err("VORTEX WRITE: Offset is outside the range assigned to BRAM\n"); 
+	if(*off > len_mem){
+	       pr_err("VORTEX WRITE: Offset is outside the range assigned to MEM\n"); 
 	       return -EFAULT; 	
 	}
 
-	if(*off + count > len_bram){
-		count = len_bram - *off; 
-		pr_warn("VORTEX WRITE: Number of bytes is greater than the remaining bytes in BRAM from offset, only %zu bytes will be read\n", count); 
+	if(*off + count > len_mem){
+		count = len_mem - *off; 
+		pr_warn("VORTEX WRITE: Number of bytes is greater than the remaining bytes in MEM from offset, only %zu bytes will be read\n", count); 
 	}
 
-	pr_info("VORTEX: Starting Writing to BRAM at virtual address: %p\n", bram_address + *off);  
+	pr_info("VORTEX: Starting Writing to MEM at virtual address: %p\n", mem_address + *off);  
 	
-	if(copy_from_user(bram_address + *off, user_buf, count)){
-		pr_err("VORTEX: Error in writing to BRAM\n"); 
+	if(copy_from_user(mem_address + *off, user_buf, count)){
+		pr_err("VORTEX: Error in writing to MEM\n"); 
 		return -EFAULT; 
 	}; 
 
-	pr_info("VORTEX: Wrote %zu bytes to BRAM\n", count);
+	pr_info("VORTEX: Wrote %zu bytes to MEM\n", count);
         return count; 	
 
 }; 
@@ -239,7 +238,7 @@ static inline int print_console(unsigned long args){
     void __iomem *console_address = devices[DEV_CONSOLE]->base_addr; 
     size_t i; 
     for(i=0; i<data_console.len; i++){ 
-	iowrite8(data_console.buf[i], console_address + (CONSOLE_THREAD-1)); 
+				iowrite8(data_console.buf[i], console_address + (CONSOLE_THREAD-1)); 
     }; 	    
 
     printk("VORTEX: Wrote on Console\n"); 
@@ -281,7 +280,7 @@ static long vortexdriver_ioctl (struct file *f, unsigned int cmd, unsigned long 
 	}		
 
 
-	return 0; 
+	return status; 
 }; 
 
 
@@ -306,8 +305,8 @@ static struct file_operations f_ops = {
 #ifdef CONFIG_OF
 static struct of_device_id vortexdriver_of_match[] = {
 	{ .compatible = "xlnx,vortex-dcr", .data = (void *) DEV_DCR},
-	{ .compatible = "xlnx,vortex-bram", .data = (void *) DEV_BRAM},
-        { .compatible = "xlnx,vortex-console", .data = (void *) DEV_CONSOLE}, 	
+	{ .compatible = "xlnx,vortex-mem", .data = (void *) DEV_MEM},
+  { .compatible = "xlnx,vortex-console", .data = (void *) DEV_CONSOLE}, 	
 	{ /* end of list */ },
 };
 MODULE_DEVICE_TABLE(of, vortexdriver_of_match);
@@ -448,6 +447,12 @@ module_param(myint, int, S_IRUGO);
 module_param(mystr, charp, S_IRUGO);
 
 
+static char *vortex_devnode(struct device *dev, umode_t *mode)
+{
+    if (mode) *mode = 0666;
+    return NULL;
+}
+
 static int __init vortexdriver_init(void)
 {
 	printk("<1>Hello module world.\n");
@@ -469,6 +474,10 @@ static int __init vortexdriver_init(void)
 		pr_err("Failed to create vortex class.\n");
 	        goto error1; 
 	} 	
+
+  // ADD: to allow vortex dev to be accessed by user
+	vortex_class->devnode = vortex_devnode; 
+	
 	
 	pr_info("Class Creation successful.\n"); 
 

@@ -1,0 +1,36 @@
+/include/ "system-conf.dtsi"
+/ {
+	
+	reserved-memory {
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+			
+			vortex_region: vortex_reg@800000000 {
+					reg = <0x8 0x00000000 0x0 0x20000000>;
+					no-map; 
+			};
+
+				
+	};
+
+
+	vortex_mem: vortex@800000000 {
+		reg = <0x8 0x00000000 0x0 0x20000000>;
+		compatible = "xlnx,vortex-mem"; 	
+		memory-region = <&vortex_region>;
+	};
+
+
+};
+
+
+
+&DCR_Vortex{
+	compatible = "xlnx,vortex-dcr"; 
+}; 
+
+&vx_console{
+	compatible = "xlnx,vortex-console"; 
+}; 
+
