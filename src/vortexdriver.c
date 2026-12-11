@@ -44,7 +44,8 @@ enum vortex_dev_type{
 	DEV_DCR = 0, 
 	DEV_MEM, 
 	DEV_CONSOLE, 
-	NUM_DEVICES 
+	NUM_DEVICES,
+  DEV_SUBSYSTEM 
 }; 
 
 
@@ -304,9 +305,8 @@ static struct file_operations f_ops = {
 
 #ifdef CONFIG_OF
 static struct of_device_id vortexdriver_of_match[] = {
-	{ .compatible = "xlnx,vortex-dcr", .data = (void *) DEV_DCR},
 	{ .compatible = "xlnx,vortex-mem", .data = (void *) DEV_MEM},
-  { .compatible = "xlnx,vortex-console", .data = (void *) DEV_CONSOLE}, 	
+  { .compatible = "xlnx,vortex-subsystem", .data = (void *) DEV_SUBSYSTEM}, 	
 	{ /* end of list */ },
 };
 MODULE_DEVICE_TABLE(of, vortexdriver_of_match);
@@ -335,54 +335,66 @@ static int vortexdriver_probe(struct platform_device *pdev)
 	int rc = 0;
 	dev_info(dev, "Device Tree Probing\n");
 	
-	/* Get iospace for the device */
-	r_mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (!r_mem) {
-		dev_err(dev, "invalid address\n");
-		return -ENODEV;
-	}
-	lp = (struct vortexdriver_local *) kmalloc(sizeof(struct vortexdriver_local), GFP_KERNEL);
-	if (!lp) {
-		dev_err(dev, "Cound not allocate vortexdriver device\n");
-		return -ENOMEM;
-	}
-	dev_set_drvdata(dev, lp);
-	lp->mem_start = r_mem->start;
-	lp->mem_end = r_mem->end;
-
-	if (!request_mem_region(lp->mem_start,
-				lp->mem_end - lp->mem_start + 1,
-				DRIVER_NAME)) {
-		dev_err(dev, "Couldn't lock memory region at %p\n",
-			(void *)lp->mem_start);
-		rc = -EBUSY;
-		goto error1;
-	}
-
-	lp->base_addr = ioremap(lp->mem_start, lp->mem_end - lp->mem_start + 1);
-	if (!lp->base_addr) {
-		dev_err(dev, "vortexdriver: Could not allocate iomem\n");
-		rc = -EIO;
-		goto error2;
-	}
-
 	/* Understand which device bound to Vortex we are probing */ 
 	const struct of_device_id *match = of_match_device(vortexdriver_of_match, dev);
 	enum vortex_dev_type type = (enum vortex_dev_type) (uintptr_t) match->data; 	
 
-	/* Get IRQ for the device */
-	r_irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
-	if (!r_irq) {
-		dev_info(dev, "no IRQ found\n");
-		dev_info(dev, "vortexdriver at 0x%08x mapped to 0x%08x\n",
-			(unsigned int __force)lp->mem_start,
-			(unsigned int __force)lp->base_addr);
-		
-		// Saving pointer to lp relative to specific device  
-		devices[type] = lp; 
+  int num_regs = (type == DEV_SUBSYSTEM) ? 2 : 1; 
+  int i;   
 
-		return 0;
-	}
+  for(i = 0; i < num_regs; i++) { 
+
+    enum vortex_dev_type reg_type = type; 
+    if(type == DEV_SUBSYSTEM) reg_type = (i == 0) ? DEV_CONSOLE : DEV_DCR; 
+
+    /* Get iospace for the device */
+    r_mem = platform_get_resource(pdev, IORESOURCE_MEM, i);
+    if (!r_mem) {
+      dev_err(dev, "invalid address\n");
+      return -ENODEV;
+    }
+    lp = (struct vortexdriver_local *) kmalloc(sizeof(struct vortexdriver_local), GFP_KERNEL);
+    if (!lp) {
+      dev_err(dev, "Cound not allocate vortexdriver device\n");
+      return -ENOMEM;
+    }
+    dev_set_drvdata(dev, lp);
+    lp->mem_start = r_mem->start;
+    lp->mem_end = r_mem->end;
+
+    if (!request_mem_region(lp->mem_start,
+          lp->mem_end - lp->mem_start + 1,
+          DRIVER_NAME)) {
+      dev_err(dev, "Couldn't lock memory region at %p\n",
+        (void *)lp->mem_start);
+      rc = -EBUSY;
+      goto error1;
+    }
+
+    lp->base_addr = ioremap(lp->mem_start, lp->mem_end - lp->mem_start + 1);
+    if (!lp->base_addr) {
+      dev_err(dev, "vortexdriver: Could not allocate iomem\n");
+      rc = -EIO;
+      goto error2;
+    }
+
+    dev_info(dev, "vortexdriver at 0x%08x mapped to 0x%08x\n",
+			  (unsigned int __force)lp->mem_start,
+			  (unsigned int __force)lp->base_addr);
+ 
+		// Saving pointer to lp relative to specific device  
+		devices[reg_type] = lp; 
+
+
+  } 
+
+
+  /* Get IRQ for the device */
+  r_irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+  if (!r_irq) {
+    dev_info(dev, "no IRQ found\n");
+    return 0;
+  }
 
 
 	lp->irq = r_irq->start;
@@ -399,7 +411,6 @@ static int vortexdriver_probe(struct platform_device *pdev)
 		(unsigned int __force)lp->base_addr,
 		lp->irq);
 
-	devices[type] = lp; 
 	
 	return 0;
 error3:

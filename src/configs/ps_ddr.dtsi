@@ -25,12 +25,6 @@
 };
 
 
-
-&DCR_Vortex{
-	compatible = "xlnx,vortex-dcr"; 
-}; 
-
-&vx_console{
-	compatible = "xlnx,vortex-console"; 
-}; 
-
+&vortex_subsystem { 
+  compatible = "xlnx,vortex-subsystem"; 
+};  

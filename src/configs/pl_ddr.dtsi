@@ -6,12 +6,6 @@
 	compatible = "xlnx,vortex-mem"; 
 }; 
 
-
-&DCR_Vortex{
-	compatible = "xlnx,vortex-dcr"; 
+&vortex_subsystem{
+  compatible = "xlnx,vortex-subsystem"; 
 }; 
-
-&vx_console{
-	compatible = "xlnx,vortex-console"; 
-}; 
-
